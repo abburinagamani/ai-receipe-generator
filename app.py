@@ -1,77 +1,64 @@
-import os
 import streamlit as st
 from google import genai
+from google.genai import types
+import os
+from dotenv import load_dotenv
+import random
 
-st.set_page_config(page_title="AI Recipe Generator", layout="centered")
-st.title("🍽️ AI Recipe Generator")
+load_dotenv()
+client = genai.Client(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    http_options=types.HttpOptions(api_version='v1')
+)
 
-# Read API key from environment
-api_key = os.getenv("GEMINI_API_KEY")
+def get_joke():
 
-client = None
-if api_key:
-    client = genai.Client(api_key=api_key)
+    jokes = [
+        "Why don't programmers like nature? It has too many bugs.",
+        "Why do Java developers wear glasses? Because they don't see sharp.",
+        "Why was the JavaScript developer sad? Because he didn't know how to 'null' his feelings.",
+        "How many programmers does it take to change a light bulb? None, that's a hardware problem.",
+        "Why did the developer go broke? Because he used up all his cache."
+    ]
+    return random.choice(jokes)
 
-recipe_name = st.text_input("Enter recipe name", placeholder="Paneer Butter Masala")
-words = st.number_input("Recipe length (words)", 300, 1000, 500, step=50)
+def recipe_generation(user_input, word_count):
 
-if st.button("Generate Recipe"):
-    prompt = f"""
-Create a detailed cooking recipe for {recipe_name}.
-Include introduction, ingredients, step-by-step instructions, tips, and serving suggestions.
-Length: about {words} words.
-"""
+    st.write("### Generating your recipe...")
+
+    st.info(f"While I work on creating your blog, here's a little joke:\n\n**{get_joke()}**")
+
+    # Accessing the stable gemini-2.5-flash model
+    chat = client.chats.create(model="gemini-2.5-flash")
+
+
+    prompt = f"Write a recipe based on the input topic: {user_input} and number of words: {word_count}. Ensure it has Ingredients, Instructions, and Tips sections."
 
     try:
-        if not client:
-            raise Exception("API key not available")
+        response = chat.send_message(prompt)
+        st.success("Your recipe is ready!")
+        return response.text
+    except Exception as e:
+        st.error(f"Error generating blog: {e}")
+        return None
 
-        response = client.models.generate_content(
-            model="gemini-1.5-flash",
-            contents=prompt
-        )
+def main():
 
-        st.success("Recipe generated using Gemini API")
-        st.markdown(response.text)
+    st.title("RecepieMaster: AI-Powered Blog Generation")
+    st.write("Hello! I'm RecepieMaster, your friendly robot. Let's create a fantastic recipe together!")
 
-    except Exception:
-        st.warning("Live API unavailable. Showing sample recipe for demonstration.")
 
-        sample_recipe = """
-Paneer Butter Masala, also known as Butter Paneer, is the crown jewel of North Indian vegetarian cuisine. Renowned for its luscious, velvety texture and its perfect balance of tangy tomato and sweet cream, this dish is a staple in Indian restaurants worldwide.
+    topic = st.text_input("Topic", placeholder="e.g., malai kofta")
+    word_count = st.number_input("Desired length (words)", min_value=50, max_value=2000, value=300)
 
-Ingredients
+    if st.button("Generate recipe"):
+        if topic:
+            result = recipe_generation(topic, word_count)
+            if result:
+                st.markdown("---")
+                st.markdown(result)
+        else:
+            st.warning("Please enter a topic first.")
 
-For the Masala Base:
-- 2 tbsp unsalted butter  
-- 1 tbsp oil  
-- 2 medium onions, roughly chopped  
-- 4 large ripe tomatoes  
-- 10–12 soaked cashews  
-- 1-inch ginger  
-- 4–5 garlic cloves  
-
-For the Gravy:
-- 2 tbsp butter  
-- 250g paneer cubes  
-- Kashmiri red chili powder  
-- Turmeric, coriander powder, garam masala  
-- Fresh cream, kasuri methi, salt  
-
-Instructions
-
-1. Sauté onions, ginger, garlic, tomatoes, and cashews in butter and oil.
-2. Blend the mixture into a smooth puree and strain.
-3. Heat butter, bloom spices gently.
-4. Add puree and simmer until rich and glossy.
-5. Add paneer, cream, and kasuri methi. Cook briefly.
-
-Tips
-- Soak paneer in warm water for softness.
-- Use Kashmiri chili powder for color without heat.
-
-Serving Suggestions
-Serve hot with naan, roti, or jeera rice.
-"""
-
-        st.markdown(sample_recipe)
+if __name__ == "__main__":
+    main()
